@@ -20,6 +20,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#f2f0ec,#0e0e10);--ink:light-dark(#141416,#ecebe6);--mute:light-dark(#5d5e64,#9b9ca2);--line:light-dark(#d8d5ce,#2b2b30);--card:light-dark(#fff,#18181b);--red:#d7261e;--blue:#1d4fd8;--gold:#f2b705}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 button,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
@@ -151,6 +152,7 @@ body.focus .panel{display:none}
         <button id="voz" class="tog" aria-pressed="false">Voz</button>
         <button id="foco" class="tog" aria-pressed="false">Tela cheia</button>
         <button id="ajustes" class="tog" aria-pressed="false" aria-controls="panel">Ajustes</button>
+        <button id="inst" class="tog" aria-pressed="true" hidden>Instalar</button>
       </div>
     </div>
 
@@ -189,7 +191,11 @@ body.focus .panel{display:none}
       <input id="pname" maxlength="30" placeholder="Nome do seu treino" aria-label="Nome do seu treino">
       <button type="submit">Salvar</button>
     </form>
-    <p class="hint ios">Dica: no iPhone, desligue o modo silencioso para ouvir o sino. Para usar como app, toque em Compartilhar e depois em "Adicionar à Tela de Início".</p>
+    <div class="exl" id="instCard"><span>Instalar como aplicativo</span>
+      <small id="instTxt">No Android (Chrome): menu ⋮ › Instalar app. No iPhone (Safari): Compartilhar › Adicionar à Tela de Início. No PC (Chrome/Edge): ícone de instalar na barra de endereço.</small>
+      <button type="button" class="btn" id="instBtn" hidden>Instalar agora</button>
+    </div>
+    <p class="hint ios">Dica: no iPhone, desligue o modo silencioso para ouvir o sino.</p>
     <p class="hint">Atalhos: <kbd>espaço</kbd> inicia ou pausa, <kbd>→</kbd> pula fase, <kbd>←</kbd> volta, <kbd>R</kbd> reinicia, <kbd>C</kbd> cronômetro geral, <kbd>F</kbd> tela cheia. Tudo fica salvo neste navegador.</p>
   </aside>
 </main>
@@ -601,6 +607,24 @@ document.addEventListener('keydown', e => {
 });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') wake() });
 if ('speechSynthesis' in window) try { speechSynthesis.getVoices() } catch (e) {}
+
+/* ---------- instalar como app (mesmo método do controle financeiro) ---------- */
+let deferredInstall = null;
+const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+function showInstall(on) { $('inst').hidden = !on; $('instBtn').hidden = !on }
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; showInstall(true) });
+async function doInstall() {
+  if (!deferredInstall) return sheet(true);
+  deferredInstall.prompt();
+  try { await deferredInstall.userChoice } catch (e) {}
+  deferredInstall = null; showInstall(false);
+}
+$('inst').addEventListener('click', doInstall);
+$('instBtn').addEventListener('click', doInstall);
+window.addEventListener('appinstalled', () => { showInstall(false); $('instTxt').textContent = 'App instalado. Abra pelo ícone "Timer de luta" na tela inicial.' });
+if (standalone()) $('instCard').hidden = true;
+else if (location.protocol === 'file:') $('instTxt').innerHTML = 'Este arquivo está aberto localmente. Para instalar no celular ou no PC, abra a versão hospedada (GitHub Pages) e toque em <b>Instalar</b>.';
+else if (/claude\.ai|claudeusercontent/.test(location.host)) $('instTxt').textContent = 'Para instalar, abra a versão hospedada no GitHub Pages; lá aparece o botão Instalar. No iPhone (Safari): Compartilhar › Adicionar à Tela de Início.';
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude\.ai|claudeusercontent/.test(location.host)) try { navigator.serviceWorker.register('sw.js').catch(() => {}) } catch (e) {}
 
 /* ---------- início ---------- */
