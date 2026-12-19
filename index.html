@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Timer de luta</title>
+<meta name="claude:search" content="Timer de rounds para treino de luta (boxe, muay thai, MMA, kickboxing), em português e feito para o celular. A pessoa escolhe um treino pronto ou configura início, tempo de round, descanso, rounds, blocos, aviso antes do fim e os exercícios de cada round; a tela muda entre canto vermelho e canto azul, toca sino de round e tem um cronômetro geral independente. Parecido com um round timer de academia de boxe ou interval timer.">
+<meta name="theme-color" content="#121214">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Timer de luta">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,800;1,800;1,900&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f2f0ec,#0e0e10);--ink:light-dark(#141416,#ecebe6);--mute:light-dark(#5d5e64,#9b9ca2);--line:light-dark(#d8d5ce,#2b2b30);--card:light-dark(#fff,#18181b);--red:#d7261e;--blue:#1d4fd8;--gold:#f2b705}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 410px;min-height:100svh}
+
+/* palco = ringue */
+.stage{--c:#121214;--t:#f3f1ea;--rope:rgba(255,255,255,.09);background:var(--c);color:var(--t);display:flex;flex-direction:column;gap:12px;
+  padding:max(env(safe-area-inset-top),clamp(14px,3vw,30px)) max(env(safe-area-inset-right),clamp(22px,3vw,34px)) max(env(safe-area-inset-bottom),clamp(14px,3vw,30px)) max(env(safe-area-inset-left),clamp(22px,3vw,34px));
+  transition:background .35s,color .35s;container-type:inline-size;position:sticky;top:0;height:100svh;overflow:hidden;-webkit-user-select:none;user-select:none;isolation:isolate}
+.stage::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:
+   linear-gradient(transparent calc(42% - 3px),var(--rope) 0 calc(42% + 3px),transparent 0),
+   linear-gradient(transparent calc(57% - 3px),var(--rope) 0 calc(57% + 3px),transparent 0),
+   linear-gradient(transparent calc(72% - 3px),var(--rope) 0 calc(72% + 3px),transparent 0),
+   radial-gradient(ellipse at 50% 55%,rgba(255,255,255,.07),transparent 65%)}
+.stage::after{content:"";position:absolute;z-index:-1;pointer-events:none;top:36%;bottom:22%;left:max(env(safe-area-inset-left),4px);right:max(env(safe-area-inset-right),4px);background:linear-gradient(90deg,var(--post,#2a2a2e) 0 8px,transparent 8px calc(100% - 8px),var(--post2,#2a2a2e) 0)}
+.stage[data-ph=idle]{--post:var(--red);--post2:var(--blue)}
+.stage[data-ph=prep]{--c:var(--gold);--t:#1d1500;--rope:rgba(0,0,0,.12);--post:#1d1500;--post2:#1d1500}
+.stage[data-ph=work]{--c:var(--red);--t:#fff;--rope:rgba(255,255,255,.16);--post:#7d0f0a;--post2:#7d0f0a}
+.stage[data-ph=rest]{--c:var(--blue);--t:#fff;--rope:rgba(255,255,255,.16);--post:#0d2a80;--post2:#0d2a80}
+.stage[data-ph=long]{--c:#0d3a8f;--t:#fff;--rope:rgba(255,255,255,.14);--post:#061b45;--post2:#061b45}
+.stage[data-ph=cool]{--c:#3f444c;--t:#fff;--post:#22252a;--post2:#22252a}
+.stage[data-ph=warn]{--c:#ff5a12;--t:#fff;--rope:rgba(255,255,255,.18);--post:#7d2200;--post2:#7d2200}
+.stage :focus-visible{outline-color:var(--t)}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+h1{margin:0;font:italic 900 clamp(26px,4.4cqi,42px)/1 'Barlow Condensed',sans-serif;letter-spacing:.01em}
+.tools{display:flex;gap:8px;flex-wrap:wrap}
+.tog{min-height:44px;padding:0 14px;border-radius:22px;border:2px solid currentColor;background:transparent;font-weight:600;opacity:.65}
+.tog[aria-pressed=true]{opacity:1;background:var(--t);color:var(--c);border-color:var(--t)}
+
+/* cronômetro geral */
+.sw{display:flex;align-items:center;gap:10px;padding:6px 6px 6px 16px;border-radius:16px;background:color-mix(in srgb,var(--t) 12%,transparent);border:1px solid color-mix(in srgb,var(--t) 22%,transparent)}
+.sw span{font-weight:600;line-height:1.1;font-size:15px}
+.sw span small{display:block;font-weight:400;opacity:.75;font-size:13px}
+#swTime{margin-left:auto;font:800 clamp(30px,6.5cqi,46px)/1 'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums}
+.sw .ic{width:48px;height:48px}
+.sw .ic svg{width:20px;height:20px}
+
+.meta{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-top:auto}
+#phName{font:italic 900 clamp(38px,9cqi,84px)/.95 'Barlow Condensed',sans-serif;text-transform:uppercase}
+#roundInfo{font:800 clamp(22px,4.4cqi,40px)/1 'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums;text-align:end}
+#ex{font:600 clamp(20px,4.6cqi,34px)/1.1 'Barlow Condensed',sans-serif;min-height:1.1em;margin-top:-4px}
+.clock{display:grid;place-items:center;font:italic 900 min(36cqi,40svh)/.86 'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums;padding:4px 0;white-space:nowrap}
+.sub{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:clamp(15px,2.2cqi,19px);font-weight:500}
+.bar{height:8px;border-radius:4px;background:color-mix(in srgb,var(--t) 22%,transparent);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--t);border-radius:4px}
+.tl{display:flex;gap:2px;height:14px;align-items:end}
+.tl b{display:block;height:8px;border-radius:2px;background:var(--t);opacity:.3;transition:height .2s}
+.tl b.w{opacity:.85}.tl b.x{opacity:.14}.tl b.on{height:14px;opacity:1}
+.ctrl{display:flex;justify-content:center;align-items:center;gap:clamp(10px,3cqi,22px);margin:4px 0 auto}
+.ic{width:60px;height:60px;flex:none;border-radius:50%;border:2px solid currentColor;background:transparent;display:grid;place-items:center;padding:0}
+.ic svg{width:26px;height:26px;fill:currentColor}
+#play{min-width:190px;height:76px;border-radius:38px;border:0;background:var(--t);color:var(--c);font:italic 900 32px/1 'Barlow Condensed',sans-serif;text-transform:uppercase;display:flex;align-items:center;justify-content:center;gap:10px;padding:0 26px}
+#play svg{width:28px;height:28px;fill:currentColor}
+
+/* painel de ajustes */
+.panel{padding:clamp(16px,3vw,26px) clamp(16px,3vw,26px) max(env(safe-area-inset-bottom),22px);display:flex;flex-direction:column;gap:14px;border-left:1px solid var(--line)}
+h2{margin:6px 0 0;font:italic 900 28px/1.05 'Barlow Condensed',sans-serif}
+.phead{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:flex;align-items:center;border:2px solid var(--line);border-radius:12px;background:var(--card);min-height:44px}
+.chip>button{border:0;background:transparent;padding:6px 12px;text-align:start;min-height:44px;line-height:1.15;font-weight:600}
+.chip small{display:block;color:var(--mute);font-size:13px;font-weight:400}
+.chip .del{padding:0 12px;font-size:20px;color:var(--mute);border-left:1px solid var(--line);border-radius:0}
+.chip.on{border-color:var(--red)}
+fieldset{border:0;margin:0;padding:0;display:grid;gap:8px}
+fieldset:disabled,textarea:disabled{opacity:.5}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 44px 88px 44px;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 6px 6px 14px}
+.row label{font-weight:600;line-height:1.2}
+.row label small,.exl small{display:block;font-weight:400;color:var(--mute);font-size:13px}
+.row button{height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-size:22px;line-height:1;padding:0}
+.row input{height:44px;width:100%;border-radius:10px;border:1px solid var(--line);background:var(--bg);text-align:center;font:600 22px 'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums;padding:0}
+.exl{font-weight:600;display:grid;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+textarea{width:100%;min-height:120px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:10px 12px;font-size:16px;line-height:1.4;resize:vertical;font-weight:400}
+.sum{margin:0;font-size:18px}
+.sum strong{font:800 24px 'Barlow Condensed',sans-serif;color:var(--red)}
+.save{display:flex;gap:8px}
+.save input{flex:1;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 12px;font-size:16px}
+.save button,.btn{height:44px;border-radius:10px;border:0;background:var(--ink);color:var(--bg);padding:0 18px;font-weight:600}
+.hint{margin:0;color:var(--mute);font-size:14px}
+.ios{display:none}
+kbd{font:inherit;border:1px solid var(--line);border-radius:4px;padding:0 5px}
+#ajustes,.shut,.veil{display:none}
+body.focus main{grid-template-columns:minmax(0,1fr)}
+body.focus .panel{display:none}
+
+@media(max-width:900px){
+  main{grid-template-columns:minmax(0,1fr)}
+  .stage{position:fixed;inset:0;height:100%}
+  #ajustes{display:inline-block}
+  #foco{display:none}
+  .panel{position:fixed;left:0;right:0;bottom:0;z-index:5;max-height:88svh;overflow-y:auto;overscroll-behavior:contain;background:var(--bg);border:0;border-radius:22px 22px 0 0;transform:translateY(105%);transition:transform .28s ease;box-shadow:0 -10px 40px rgba(0,0,0,.4)}
+  body.open .panel{transform:none}
+  .veil{position:fixed;inset:0;z-index:4;background:rgba(0,0,0,.5)}
+  body.open .veil{display:block}
+  .shut{display:block}
+  .panel::before{content:"";display:block;width:44px;height:5px;border-radius:3px;background:var(--line);margin:-6px auto 4px}
+  .hint{display:none}.hint.ios{display:block}
+  .clock{font-size:min(38cqi,34svh)}
+  .ctrl{margin:auto 0 6px}
+}
+@media(max-width:420px){.ic{width:52px;height:52px}.ic svg{width:22px;height:22px}#play{min-width:0;flex:1;max-width:210px;height:68px;padding:0 14px;font-size:28px;gap:6px}#play svg{width:22px;height:22px}.ctrl{gap:10px}}
+@media(max-width:900px) and (max-height:520px){
+  .stage{gap:6px;padding-top:max(env(safe-area-inset-top),8px);padding-bottom:max(env(safe-area-inset-bottom),8px)}
+  h1,.tl,.sw span{display:none}
+  .top{position:absolute;right:max(env(safe-area-inset-right),16px);top:max(env(safe-area-inset-top),8px)}
+  .sw{align-self:flex-start;padding:4px 4px 4px 12px}
+  #swTime{font-size:26px}.sw .ic{width:40px;height:40px}
+  .meta{margin-top:0}
+  #phName{font-size:30px}#roundInfo{font-size:22px}#ex{font-size:18px}
+  .clock{font-size:min(30cqi,34svh);padding:0}
+  .sub{font-size:14px}
+  .ctrl{margin:auto 0 0}
+  .ic{width:44px;height:44px}#play{height:50px;min-width:150px;font-size:24px;flex:none}
+}
+@keyframes flash{from{filter:brightness(1.4)}to{filter:none}}
+.stage.flash{animation:flash .5s ease-out}
+@media(prefers-reduced-motion:reduce){.stage,.tl b,.panel{transition:none}.stage.flash{animation:none}}
+</style>
+</head>
+<body>
+<main>
+  <section id="stage" class="stage" data-ph="idle" aria-label="Timer de luta">
+    <div class="top">
+      <h1>Timer de luta</h1>
+      <div class="tools">
+        <button id="snd" class="tog" aria-pressed="true">Som</button>
+        <button id="voz" class="tog" aria-pressed="false">Voz</button>
+        <button id="foco" class="tog" aria-pressed="false">Tela cheia</button>
+        <button id="ajustes" class="tog" aria-pressed="false" aria-controls="panel">Ajustes</button>
+      </div>
+    </div>
+
+    <div class="sw" role="group" aria-label="Cronômetro geral">
+      <span>Cronômetro geral<small>independente</small></span>
+      <b id="swTime">0:00.0</b>
+      <button id="swPlay" class="ic" aria-label="Iniciar cronômetro geral"><svg viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg></button>
+      <button id="swReset" class="ic" aria-label="Zerar cronômetro geral"><svg viewBox="0 0 24 24"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg></button>
+    </div>
+
+    <div class="meta"><span id="phName">Pronto</span><span id="roundInfo"></span></div>
+    <div id="ex"></div>
+    <div id="clock" class="clock" role="timer" aria-live="off">0:00</div>
+    <div class="sub"><span id="next"></span><span id="total"></span></div>
+    <div class="bar"><i id="fill"></i></div>
+    <div id="tl" class="tl" aria-hidden="true"></div>
+    <div class="ctrl">
+      <button id="reset" class="ic" aria-label="Reiniciar treino" title="Reiniciar (R)"><svg viewBox="0 0 24 24"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg></button>
+      <button id="prev" class="ic" aria-label="Fase anterior" title="Fase anterior (←)"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+      <button id="play"><svg viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg><span>Lutar</span></button>
+      <button id="skip" class="ic" aria-label="Pular fase" title="Pular fase (→)"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+    </div>
+  </section>
+
+  <div class="veil" id="veil"></div>
+  <aside class="panel" id="panel" aria-label="Ajustes do treino">
+    <div class="phead"><h2>Treinos prontos</h2><button type="button" class="btn shut" id="shut">Pronto</button></div>
+    <div id="presets" class="chips"></div>
+    <h2>Configurar treino</h2>
+    <fieldset id="fields"></fieldset>
+    <label class="exl" for="exList">Exercício de cada round<small>Um por linha, na ordem dos rounds. Aparece na tela durante o round. Deixe vazio para não usar.</small>
+      <textarea id="exList" placeholder="Jab e direto&#10;Chute circular&#10;Joelhadas no clinch"></textarea>
+    </label>
+    <p class="sum" id="sum"></p>
+    <form class="save" id="saveForm">
+      <input id="pname" maxlength="30" placeholder="Nome do seu treino" aria-label="Nome do seu treino">
+      <button type="submit">Salvar</button>
+    </form>
+    <p class="hint ios">Dica: no iPhone, desligue o modo silencioso para ouvir o sino. Para usar como app, toque em Compartilhar e depois em "Adicionar à Tela de Início".</p>
+    <p class="hint">Atalhos: <kbd>espaço</kbd> inicia ou pausa, <kbd>→</kbd> pula fase, <kbd>←</kbd> volta, <kbd>R</kbd> reinicia, <kbd>C</kbd> cronômetro geral, <kbd>F</kbd> tela cheia. Tudo fica salvo neste navegador.</p>
+  </aside>
+</main>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const PH = {prep: 'Início', work: 'Luta', rest: 'Descanso', long: 'Descanso longo', cool: 'Volta à calma'};
+const FIELDS = [
+  ['prep', 'Início', 't', 'contagem antes do 1º round'],
+  ['work', 'Round (exercício)', 't', 'tempo de luta ou exercício'],
+  ['rest', 'Descanso', 't', 'entre rounds'],
+  ['rounds', 'Rounds', 'n', 'por bloco'],
+  ['sets', 'Blocos', 'n', 'quantas vezes repetir tudo'],
+  ['long', 'Descanso entre blocos', 't', 'só se houver 2+ blocos'],
+  ['warn', 'Aviso antes do fim', 't', 'batida de madeira; 0 desliga'],
+  ['cool', 'Volta à calma', 't', 'alongamento no final']
+];
+const LIM = {prep: [0, 600], work: [1, 5999], rest: [0, 5999], rounds: [1, 99], sets: [1, 20], long: [0, 5999], warn: [0, 60], cool: [0, 5999]};
+const D = {prep: 10, work: 180, rest: 60, rounds: 3, sets: 1, long: 0, warn: 10, cool: 0, ex: ''};
+const SACO = 'Jab e direto\nCruzado e upper\nChute circular\nJoelhadas\nCotoveladas\nCombinações livres';
+const BASE = [
+  {n: 'Boxe amador', d: '3 × 3 min / 1 min', c: {...D}},
+  {n: 'Boxe profissional', d: '12 × 3 min / 1 min', c: {...D, rounds: 12}},
+  {n: 'Muay thai', d: '5 × 3 min / 2 min', c: {...D, rounds: 5, rest: 120}},
+  {n: 'Muay thai amador', d: '3 × 2 min / 1 min', c: {...D, work: 120}},
+  {n: 'MMA', d: '3 × 5 min / 1 min', c: {...D, work: 300}},
+  {n: 'Saco de pancada', d: '6 × 3 min / 1 min, com exercícios', c: {...D, rounds: 6, ex: SACO}},
+  {n: 'Sparring', d: '6 × 2 min / 30s', c: {...D, work: 120, rest: 30, rounds: 6}},
+  {n: 'Sombra', d: '4 × 2 min / 30s', c: {...D, work: 120, rest: 30, rounds: 4, ex: 'Base e deslocamento\nJab, direto e esquiva\nChutes e defesa\nLivre'}},
+  {n: 'Tabata luta', d: '8 × 20s / 10s', c: {...D, work: 20, rest: 10, rounds: 8, warn: 0}},
+  {n: 'Condicionamento', d: '8 × 40s / 20s, 3 blocos', c: {...D, work: 40, rest: 20, rounds: 8, sets: 3, long: 90, warn: 5}}
+];
+
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('luta-' + k); return v ? JSON.parse(v) : d } catch (e) { return d } },
+  set(k, v) { try { localStorage.setItem('luta-' + k, JSON.stringify(v)) } catch (e) {} }
+};
+
+let cfg, snd, voz, mine;
+const st = {phases: [], i: 0, left: 0, end: 0, running: false, started: false, done: false, lastSec: null};
+const sw = {acc: 0, since: null}; // cronômetro geral: ms acumulados + início (Date.now) quando rodando
+
+const fmt = s => {
+  s = Math.max(0, Math.ceil(s - 1e-6));
+  const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+  return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0');
+};
+const fmtSw = ms => {
+  const t = Math.floor(ms / 100), d = t % 10, s = Math.floor(t / 10), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+  return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0') + '.' + d;
+};
+const human = s => s < 60 ? s + 's' : (s % 60 ? fmt(s) : s / 60 + ' min');
+const parseT = v => {
+  v = String(v).trim().replace(',', '.');
+  if (v.includes(':')) { const [m, s] = v.split(':'); return (parseInt(m) || 0) * 60 + (parseInt(s) || 0) }
+  return Math.round(parseFloat(v) || 0);
+};
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const clamp = (k, v) => Math.min(LIM[k][1], Math.max(LIM[k][0], Math.round(v) || 0));
+const fix = c => { const o = {}; for (const [k] of FIELDS) o[k] = clamp(k, c?.[k] ?? D[k]); o.ex = String(c?.ex ?? '').slice(0, 2000); return o };
+const exList = () => cfg.ex.split('\n').map(x => x.trim()).filter(Boolean);
+const exFor = r => { const l = exList(); return l.length ? l[(r - 1) % l.length] : '' };
+
+/* ---------- treino ---------- */
+function build() {
+  const p = [];
+  if (cfg.prep) p.push({k: 'prep', d: cfg.prep});
+  for (let s = 1; s <= cfg.sets; s++) {
+    for (let r = 1; r <= cfg.rounds; r++) {
+      p.push({k: 'work', d: cfg.work, r, s});
+      const lastR = r === cfg.rounds;
+      if (!lastR && cfg.rest) p.push({k: 'rest', d: cfg.rest, r, s});
+      else if (lastR && s < cfg.sets) {
+        if (cfg.long) p.push({k: 'long', d: cfg.long, r, s});
+        else if (cfg.rest) p.push({k: 'rest', d: cfg.rest, r, s});
+      }
+    }
+  }
+  if (cfg.cool) p.push({k: 'cool', d: cfg.cool});
+  return p;
+}
+const totalOf = p => p.reduce((a, x) => a + x.d, 0);
+
+/* ---------- sons: sino, madeira, bipes ---------- */
+let ac;
+function audio() {
+  try {
+    if (!ac) { const A = window.AudioContext || window.webkitAudioContext; if (A) ac = new A() }
+    if (ac && ac.state === 'suspended') ac.resume();
+  } catch (e) {}
+  return ac;
+}
+function osc(f, t0, dur, vol, type = 'sine') {
+  const a = audio(); if (!a) return;
+  const o = a.createOscillator(), g = a.createGain(), s = a.currentTime + t0;
+  o.type = type; o.frequency.value = f;
+  g.gain.setValueAtTime(0.0001, s);
+  g.gain.exponentialRampToValueAtTime(vol, s + .005);
+  g.gain.exponentialRampToValueAtTime(0.0001, s + dur);
+  o.connect(g); g.connect(a.destination); o.start(s); o.stop(s + dur + .05);
+}
+function bell(t0 = 0, len = 2.2, vol = .5) {
+  // sino de ringue: parciais inarmônicos com decaimento longo
+  [[1, 1], [2.76, .55], [5.4, .32], [8.93, .18], [1.5, .25]].forEach(([m, v]) => osc(620 * m, t0, len / Math.sqrt(m), vol * v));
+}
+function wood(t0 = 0) {
+  const a = audio(); if (!a) return;
+  const len = .06, buf = a.createBuffer(1, Math.floor(a.sampleRate * len), a.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 4);
+  const src = a.createBufferSource(), bp = a.createBiquadFilter(), g = a.createGain(), s = a.currentTime + t0;
+  src.buffer = buf; bp.type = 'bandpass'; bp.frequency.value = 1800; bp.Q.value = 4; g.gain.value = 1.6;
+  src.connect(bp); bp.connect(g); g.connect(a.destination); src.start(s);
+  osc(1100, t0, .05, .25, 'triangle');
+}
+const SFX = {
+  count: () => osc(880, 0, .14, .32, 'triangle'),
+  work: () => bell(0, 2.4, .55),
+  rest: () => { bell(0, .9, .5); bell(.32, .9, .5); bell(.64, 1.6, .5) },
+  long: () => { bell(0, .9, .5); bell(.32, .9, .5); bell(.64, 1.6, .5) },
+  cool: () => bell(0, 1.4, .35),
+  prep: () => osc(784, 0, .12, .25, 'triangle'),
+  warn: () => { wood(0); wood(.18); wood(.36) },
+  done: () => { for (let i = 0; i < 6; i++) bell(i * .28, i === 5 ? 3 : .8, .5) }
+};
+const play$ = k => { if (snd) try { SFX[k]() } catch (e) {} };
+function say(text) {
+  if (!voz || !('speechSynthesis' in window)) return;
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text), vs = speechSynthesis.getVoices();
+    u.lang = 'pt-BR'; u.rate = 1.05;
+    const v = vs.find(v => /pt[-_]BR/i.test(v.lang)) || vs.find(v => /^pt/i.test(v.lang));
+    if (v) u.voice = v;
+    speechSynthesis.speak(u);
+  } catch (e) {}
+}
+const buzz = p => { try { navigator.vibrate && navigator.vibrate(p) } catch (e) {} };
+
+let lock = null;
+async function wake() {
+  const on = st.running || sw.since != null;
+  try {
+    if (on && !lock && navigator.wakeLock) { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => lock = null) }
+    else if (!on && lock) { await lock.release(); lock = null }
+  } catch (e) { lock = null }
+}
+
+/* ---------- cronômetro geral ---------- */
+const swMs = () => sw.acc + (sw.since != null ? Date.now() - sw.since : 0);
+function swSave() { store.set('sw', sw) }
+function swToggle(force) {
+  audio();
+  const run = force ?? sw.since == null;
+  if (run && sw.since == null) sw.since = Date.now();
+  if (!run && sw.since != null) { sw.acc = swMs(); sw.since = null }
+  swSave(); swRender(); wake();
+}
+function swReset() { sw.acc = 0; sw.since = sw.since != null ? Date.now() : null; swSave(); swRender() }
+function swRender() {
+  const t = fmtSw(swMs());
+  if ($('swTime').textContent !== t) $('swTime').textContent = t;
+  const on = sw.since != null;
+  $('swPlay').setAttribute('aria-label', on ? 'Pausar cronômetro geral' : 'Iniciar cronômetro geral');
+  $('swPlay').querySelector('path').setAttribute('d', on ? 'M6 4h4v16H6zM14 4h4v16h-4z' : 'M7 4v16l13-8z');
+}
+
+/* ---------- motor do timer ---------- */
+function reset() {
+  st.phases = build(); st.i = 0; st.running = false; st.started = false; st.done = false;
+  st.left = (st.phases[0]?.d || 0) * 1000; st.lastSec = null;
+  wake(); drawTimeline(); render();
+}
+function enter(i, base) {
+  st.i = i;
+  const ph = st.phases[i];
+  if (!ph) return finish();
+  st.end = (base ?? performance.now()) + ph.d * 1000;
+  st.left = st.end - performance.now();
+  st.lastSec = Math.ceil(st.left / 1000);
+  announce(ph);
+  markTimeline();
+  const el = $('stage'); el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+}
+function announce(ph) {
+  play$(ph.k);
+  if (ph.k === 'work') {
+    buzz([400]);
+    const last = ph.r === cfg.rounds && ph.s === cfg.sets && cfg.rounds * cfg.sets > 1;
+    const ex = exFor(ph.r);
+    say((last ? 'Último round! ' : 'Round ' + ph.r + '. ') + (ex || 'Luta!'));
+  } else if (ph.k === 'rest' || ph.k === 'long') { buzz([150, 90, 150, 90, 150]); say('Tempo! Descanso') }
+  else if (ph.k === 'cool') { buzz([200]); say('Volta à calma') }
+  else if (ph.k === 'prep') say('Prepare-se');
+}
+function finish() {
+  st.running = false; st.done = true; st.left = 0; st.i = st.phases.length;
+  play$('done'); buzz([300, 100, 300, 100, 600]); say('Fim do treino. Bom trabalho!');
+  wake(); markTimeline(); render();
+}
+function play() {
+  audio();
+  if (st.done) reset();
+  if (st.running) { st.running = false; st.left = st.end - performance.now() }
+  else {
+    st.running = true;
+    if (!st.started) {
+      st.started = true;
+      if (sw.since == null && swMs() === 0) swToggle(true); // liga o cronômetro geral junto no 1º início
+      enter(0);
+    } else st.end = performance.now() + st.left;
+  }
+  wake(); render();
+}
+function jump(dir) {
+  if (!st.phases.length) return;
+  audio();
+  if (st.done) {
+    if (dir < 0) { st.done = false; st.started = true; st.running = false; enter(st.phases.length - 1); st.left = st.phases.at(-1).d * 1000 }
+    render(); return;
+  }
+  let i = st.i;
+  if (dir < 0) {
+    const ph = st.phases[i], elapsed = ph ? ph.d * 1000 - st.left : 0;
+    if (elapsed < 2000 || !st.started) i = Math.max(0, i - 1);
+  } else i++;
+  if (i >= st.phases.length) { st.started = true; finish(); return }
+  st.started = true;
+  enter(i);
+  if (!st.running) st.left = st.phases[i].d * 1000;
+  render();
+}
+function tick() {
+  swRender();
+  if (!st.running) return;
+  st.left = st.end - performance.now();
+  const ph = st.phases[st.i], sec = Math.ceil(st.left / 1000);
+  if (sec !== st.lastSec) {
+    st.lastSec = sec;
+    if (ph.k === 'work' && cfg.warn && sec === cfg.warn && ph.d > cfg.warn + 2) { play$('warn'); buzz([60, 60, 60]); if (cfg.warn >= 5) say(cfg.warn + ' segundos') }
+    else if (sec >= 1 && sec <= 3 && ph.k !== 'work' && ph.d > 3) play$('count');
+  }
+  if (st.left <= 0) {
+    const base = st.end;
+    if (st.i + 1 >= st.phases.length) return finish();
+    enter(st.i + 1, base);
+  }
+  render();
+}
+setInterval(tick, 100);
+
+/* ---------- tela ---------- */
+function drawTimeline() {
+  $('tl').innerHTML = st.phases.map(p => `<b class="${p.k === 'work' ? 'w' : ''}" style="flex:${p.d} 1 0"></b>`).join('');
+  markTimeline();
+}
+function markTimeline() {
+  $('tl').querySelectorAll('b').forEach((b, i) => {
+    b.classList.toggle('x', st.started && i < st.i);
+    b.classList.toggle('on', st.started && !st.done && i === st.i);
+  });
+}
+const label = ph => {
+  if (!ph) return '';
+  const ex = ph.k === 'work' ? exFor(ph.r) : '';
+  return (ph.k === 'work' ? 'Round ' + ph.r : PH[ph.k]) + (ex ? ' (' + ex + ')' : '') + ' · ' + human(ph.d);
+};
+function render() {
+  const ph = st.phases[st.i], total = totalOf(st.phases), stage = $('stage');
+  let name, clock, round = '', next = '', rem, ex = '';
+  if (st.done) {
+    stage.dataset.ph = 'idle'; name = 'Fim de luta'; clock = fmt(total);
+    round = 'Bom trabalho!'; next = 'Treino completo'; rem = 0;
+    $('fill').style.width = '100%';
+  } else if (!st.started) {
+    stage.dataset.ph = 'idle'; name = 'Pronto'; clock = fmt(total);
+    round = `${cfg.rounds} rounds${cfg.sets > 1 ? ' × ' + cfg.sets + ' blocos' : ''}`;
+    next = 'Começa com: ' + label(st.phases[0]); rem = total;
+    $('fill').style.width = '0%';
+  } else {
+    const warnOn = ph.k === 'work' && cfg.warn && st.left / 1000 <= cfg.warn && ph.d > cfg.warn + 2;
+    stage.dataset.ph = warnOn ? 'warn' : ph.k;
+    name = PH[ph.k];
+    if (ph.k === 'work') { name = st.phases.filter(p => p.k === 'work').at(-1) === ph && cfg.rounds * cfg.sets > 1 ? 'Último round' : 'Luta'; ex = exFor(ph.r) }
+    if (!st.running) name += ' · pausa';
+    clock = fmt(st.left / 1000);
+    if (ph.k === 'prep') round = `Round 0/${cfg.rounds}`;
+    else if (ph.k === 'cool') round = 'Rounds concluídos';
+    else round = `Round ${ph.r}/${cfg.rounds}` + (cfg.sets > 1 ? ` · Bloco ${ph.s}/${cfg.sets}` : '');
+    const n = st.phases[st.i + 1];
+    if ((ph.k === 'rest' || ph.k === 'long' || ph.k === 'prep') && n?.k === 'work' && exFor(n.r)) ex = 'A seguir: ' + exFor(n.r);
+    next = n ? 'Próximo: ' + label(n) : 'Última fase';
+    rem = st.left / 1000 + st.phases.slice(st.i + 1).reduce((a, x) => a + x.d, 0);
+    $('fill').style.width = Math.min(100, Math.max(0, 100 * (1 - st.left / (ph.d * 1000)))) + '%';
+  }
+  $('phName').textContent = name;
+  $('roundInfo').textContent = round;
+  $('ex').textContent = ex;
+  if ($('clock').textContent !== clock) $('clock').textContent = clock;
+  $('next').textContent = next;
+  $('total').textContent = st.done ? 'Tempo de treino ' + fmt(total) : 'Faltam ' + fmt(rem);
+  const pl = $('play');
+  pl.querySelector('span').textContent = st.running ? 'Pausar' : st.done ? 'De novo' : st.started ? 'Continuar' : 'Lutar';
+  pl.querySelector('path').setAttribute('d', st.running ? 'M6 4h4v16H6zM14 4h4v16h-4z' : 'M7 4v16l13-8z');
+  $('fields').disabled = st.running; $('exList').disabled = st.running;
+  document.title = st.started && !st.done ? `${clock} · ${name}` : 'Timer de luta';
+}
+
+/* ---------- configuração ---------- */
+function drawFields() {
+  $('fields').innerHTML = FIELDS.map(([k, l, t, h]) => `
+    <div class="row">
+      <label for="f-${k}">${l}<small>${h}</small></label>
+      <button type="button" data-k="${k}" data-d="-1" aria-label="Diminuir ${l}">−</button>
+      <input id="f-${k}" data-k="${k}" inputmode="${t === 't' ? 'text' : 'numeric'}" autocomplete="off">
+      <button type="button" data-k="${k}" data-d="1" aria-label="Aumentar ${l}">+</button>
+    </div>`).join('');
+  syncFields();
+}
+function syncFields() {
+  for (const [k, , t] of FIELDS) {
+    const el = $('f-' + k);
+    if (document.activeElement !== el) el.value = t === 't' ? fmt(cfg[k]) : cfg[k];
+  }
+  if (document.activeElement !== $('exList')) $('exList').value = cfg.ex;
+  const p = build(), tot = totalOf(p), fight = p.filter(x => x.k === 'work').length * cfg.work;
+  $('sum').innerHTML = `Treino de <strong>${fmt(tot)}</strong>, com ${fmt(fight)} de luta.`;
+  drawPresets();
+}
+function setCfg(c) { cfg = fix(c); store.set('cfg', cfg); syncFields(); reset() }
+$('fields').addEventListener('click', e => {
+  const b = e.target.closest('button[data-k]'); if (!b) return;
+  const k = b.dataset.k, d = +b.dataset.d, isT = FIELDS.find(f => f[0] === k)[2] === 't', v = cfg[k];
+  let step = 1;
+  if (k === 'warn') step = 5;
+  else if (isT) step = d > 0 ? (v >= 300 ? 60 : v >= 120 ? 30 : v >= 60 ? 15 : 5) : (v > 300 ? 60 : v > 120 ? 30 : v > 60 ? 15 : 5);
+  let nv = v + d * step;
+  if (isT && step > 1) nv = Math.round(nv / step) * step;
+  setCfg({...cfg, [k]: nv});
+});
+$('fields').addEventListener('change', e => {
+  const el = e.target; if (!el.dataset.k) return;
+  const isT = FIELDS.find(f => f[0] === el.dataset.k)[2] === 't';
+  setCfg({...cfg, [el.dataset.k]: isT ? parseT(el.value) : parseInt(el.value)});
+  el.blur(); syncFields();
+});
+$('fields').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input')) e.target.dispatchEvent(new Event('change', {bubbles: true})) });
+$('exList').addEventListener('input', () => { cfg = fix({...cfg, ex: $('exList').value}); store.set('cfg', cfg); drawPresets(); render() });
+
+const same = (a, b) => FIELDS.every(([k]) => a[k] === b[k]) && a.ex.trim() === b.ex.trim();
+function drawPresets() {
+  const all = [...BASE.map(p => ({...p, base: true})), ...mine];
+  $('presets').innerHTML = all.map((p, i) => `
+    <div class="chip${same(fix(p.c), cfg) ? ' on' : ''}">
+      <button type="button" data-p="${i}">${esc(p.n)}<small>${esc(p.d)}</small></button>
+      ${p.base ? '' : `<button type="button" class="del" data-del="${i - BASE.length}" aria-label="Apagar ${esc(p.n)}">×</button>`}
+    </div>`).join('');
+  $('presets').onclick = e => {
+    const b = e.target.closest('button'); if (!b || st.running) return;
+    if (b.dataset.del != null) { mine.splice(+b.dataset.del, 1); store.set('mine', mine); drawPresets(); return }
+    setCfg(all[+b.dataset.p].c);
+    if (matchMedia('(max-width:900px)').matches) setTimeout(() => sheet(false), 250);
+  };
+}
+const describe = c => `${c.rounds} × ${human(c.work)} / ${human(c.rest)}${c.sets > 1 ? ', ' + c.sets + ' blocos' : ''}`;
+$('saveForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const n = $('pname').value.trim() || 'Meu treino ' + (mine.length + 1);
+  mine.push({n, d: describe(cfg), c: {...cfg}}); store.set('mine', mine);
+  $('pname').value = ''; drawPresets();
+});
+
+/* ---------- botões e atalhos ---------- */
+function toggle(id, val) { $(id).setAttribute('aria-pressed', val) }
+$('play').addEventListener('click', play);
+$('reset').addEventListener('click', () => { if (st.started) reset() });
+$('skip').addEventListener('click', () => jump(1));
+$('prev').addEventListener('click', () => jump(-1));
+$('swPlay').addEventListener('click', () => swToggle());
+$('swReset').addEventListener('click', swReset);
+$('snd').addEventListener('click', () => { snd = !snd; store.set('snd', snd); toggle('snd', snd); if (snd) { audio(); play$('count') } });
+$('voz').addEventListener('click', () => {
+  voz = !voz; store.set('voz', voz); toggle('voz', voz);
+  if (voz) { if ('speechSynthesis' in window) say('Voz ligada'); else { voz = false; toggle('voz', false) } }
+});
+async function focusMode() {
+  const on = !document.body.classList.contains('focus');
+  document.body.classList.toggle('focus', on); toggle('foco', on);
+  try {
+    if (on && !document.fullscreenElement) await document.documentElement.requestFullscreen?.();
+    if (!on && document.fullscreenElement) await document.exitFullscreen();
+  } catch (e) {}
+}
+$('foco').addEventListener('click', focusMode);
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && document.body.classList.contains('focus')) { document.body.classList.remove('focus'); toggle('foco', false) } });
+function sheet(on) { document.body.classList.toggle('open', on); toggle('ajustes', on) }
+$('ajustes').addEventListener('click', () => { if (st.running) play(); sheet(true) });
+$('shut').addEventListener('click', () => sheet(false));
+$('veil').addEventListener('click', () => sheet(false));
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') return sheet(false);
+  if (e.target.matches('input,textarea') || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.code === 'Space') { e.preventDefault(); play() }
+  else if (e.key === 'ArrowRight') jump(1);
+  else if (e.key === 'ArrowLeft') jump(-1);
+  else if (e.key === 'r' || e.key === 'R') reset();
+  else if (e.key === 'c' || e.key === 'C') swToggle();
+  else if (e.key === 'f' || e.key === 'F') focusMode();
+});
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') wake() });
+if ('speechSynthesis' in window) try { speechSynthesis.getVoices() } catch (e) {}
+if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude\.ai|claudeusercontent/.test(location.host)) try { navigator.serviceWorker.register('sw.js').catch(() => {}) } catch (e) {}
+
+/* ---------- início ---------- */
+function start(d) {
+  cfg = fix(d?.cfg || store.get('cfg', D));
+  snd = d?.snd ?? store.get('snd', true);
+  voz = d?.voz ?? store.get('voz', false);
+  const s = d?.sw || store.get('sw', null);
+  if (s && typeof s.acc === 'number') { sw.acc = Math.max(0, s.acc); sw.since = typeof s.since === 'number' ? s.since : null }
+  mine = (store.get('mine', []) || []).filter(p => p && p.c && p.n).map(p => ({n: String(p.n), d: String(p.d || ''), c: fix(p.c)}));
+  toggle('snd', snd); toggle('voz', voz);
+  drawFields(); reset(); swRender();
+}
+window.claude?.hot?.snapshot?.(() => ({cfg, snd, voz, sw}));
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>
